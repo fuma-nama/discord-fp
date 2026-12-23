@@ -1,0 +1,6 @@
+packages: []
+minimumReleaseAgeExclude:
+  - '@fumadocs/factory@0.1.0'
+  - fumadocs-core@17.0.5
+  - fumadocs-ui@17.0.5
+strictDepBuilds: false

@@ -1,0 +1,109 @@
+---
+title: Middleware
+description: Check permissions and pass typed context before a command runs.
+---
+
+## Checking Permissions
+
+A middleware runs before the command handler. Return nothing to stop the command; call `next` with `ctx` to continue and pass data to `execute`.
+
+```ts twoslash title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+import { PermissionFlagsBits } from "discord.js";
+
+export const dfp = initDiscordFP();
+export const command = dfp.command;
+
+export const protectedCommand = command.middleware(({ event, next }) => {
+    if (!event.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+        return;
+    }
+
+    return next({
+        event,
+        ctx: {
+            moderator: event.user.username,
+        },
+    });
+});
+```
+
+Create the command from `protectedCommand`. `ctx` is typed in `execute` next to `event` and `options`:
+
+```ts title="commands/delete.ts"
+import { options } from "@discord-fp/djs";
+import { protectedCommand } from "@/utils/dfp";
+
+export default protectedCommand.slash({
+    description: "Delete a message",
+    options: {
+        reason: options.string({
+            description: "Why the message is deleted",
+        }),
+    },
+    execute: async ({ event, ctx, options }) => {
+        await event.reply(`${ctx.moderator} deleted: ${options.reason}`);
+    },
+});
+```
+
+## Chaining Middlewares
+
+Call `middleware` on a builder to run another middleware after its own. The second middleware receives the `ctx` that the first one passed.
+
+```ts twoslash title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+import { PermissionFlagsBits } from "discord.js";
+
+export const dfp = initDiscordFP();
+export const command = dfp.command;
+
+export const memberCommand = command.middleware(({ event, next }) => {
+    return next({
+        event,
+        ctx: {
+            greeting: "Hello World",
+        },
+    });
+});
+
+export const adminCommand = memberCommand.middleware(({ event, next, ctx }) => {
+    if (!event.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+        return;
+    }
+
+    return next({
+        event,
+        ctx: {
+            ...ctx,
+            admin: true,
+        },
+    });
+});
+```
+
+Each `middleware` call returns a new builder, so `memberCommand` and `adminCommand` keep their own chains. `ctx` in a command from `adminCommand` has the fields of both middlewares.
+
+## Context Menu Commands
+
+Context menu commands are created with `command.user` and `command.message`. Their file name is the command name, and `execute` receives `event` and `ctx` without `options`.
+
+```ts title="commands/User Info.ts"
+import { protectedCommand } from "@/utils/dfp";
+
+export default protectedCommand.user({
+    async execute({ event, ctx }) {
+        await event.reply(`${ctx.moderator} selected ${event.targetUser.username}`);
+    },
+});
+```
+
+```ts title="commands/Delete Message.ts"
+import { command } from "@/utils/dfp";
+
+export default command.message({
+    async execute({ event }) {
+        await event.reply(`Selected message: ${event.targetMessage.id}`);
+    },
+});
+```

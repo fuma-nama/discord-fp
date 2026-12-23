@@ -1,0 +1,138 @@
+---
+title: API
+description: Fields of dfp.start, the command builders and the slash command options.
+---
+
+## Starting the Bot
+
+`dfp.start` loads the commands, registers them on Discord and starts handling interactions. Call it once the client is ready.
+
+```ts twoslash
+import { initDiscordFP } from '@discord-fp/djs';
+import { Client, GatewayIntentBits } from 'discord.js';
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const dfp = initDiscordFP();
+
+dfp.start({
+  client,
+  load: ['./commands'],
+  register: {
+    guilds: ['684766026776576052'],
+    guildsOnly: true,
+  },
+});
+```
+
+<auto-type-table path="./types.ts" name="StartOptions" />
+
+`client` is the Discord.js client that registers commands and receives the interactions. `register` takes the settings of [Registering Commands](#registering-commands).
+
+The Discordeno package takes the same fields in its own `dfp.start`, with `bot` instead of `client`.
+
+```npm
+npm install @discord-fp/discordeno
+```
+
+### Registering Commands
+
+<auto-type-table path="./types.ts" name="RegisterConfig" />
+
+`guilds` holds the IDs of the guilds that get their own copy of the commands, next to the global ones, unless `guildsOnly` is set.
+
+## Building Commands
+
+`dfp.command` creates the loaders that the files of your commands export. The name of a command is the name of its file, or the value of `name`.
+
+| Method            | What it does                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `slash(config)`   | Creates a chat input command, or a subcommand when the file is inside a group folder.           |
+| `group(config)`   | Turns a folder into a command group, from the `_meta` file of the folder.                       |
+| `user(config)`    | Creates a user context menu command.                                                            |
+| `message(config)` | Creates a message context menu command.                                                         |
+| `middleware(fn)`  | Returns a builder whose commands run `fn` before `execute`, which can pass a value as `ctx`.     |
+
+| Field          | What it does                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| `description`  | The description Discord shows for the command, which slash commands and groups require.                        |
+| `descriptions` | The description in other locales, keyed by locale.                                                            |
+| `name`         | The name of the command, which defaults to the name of its file.                                              |
+| `names`        | The name in other locales, keyed by locale.                                                                   |
+| `scope`        | `dm` allows or forbids the command in direct messages, `member` sets the default permissions of members.       |
+| `options`      | The options of a slash command, keyed by the name that `execute` reads them under.                            |
+| `execute`      | Runs the command; slash commands receive `event`, `ctx` and `options`, context menu commands receive `event` and `ctx`. |
+
+`group` takes every field except `options` and `execute`. `user` and `message` take `name`, `names`, `scope` and `execute`. A subcommand inside a group folder ignores `scope`; set it on the group instead.
+
+### Middleware Context
+
+A middleware that returns nothing stops the command, while returning `next({ event, ctx })` passes `ctx` to the next middleware and to `execute`.
+
+```ts twoslash
+import { initDiscordFP } from '@discord-fp/djs';
+
+const dfp = initDiscordFP();
+
+export const memberCommand = dfp.command.middleware(({ event, next }) => {
+  return next({
+    event,
+    ctx: { message: 'Hello World' },
+  });
+});
+
+memberCommand.slash({
+  description: 'Print the context',
+  execute: async ({ event, ctx }) => {
+    await event.reply(ctx.message);
+  },
+});
+```
+
+## Slash Command Options
+
+Each key of `options` is one entry from the `options` export. Inside `execute`, its value has the type in the last column, or that type with `null` when `required` is `false` and the reader left it empty.
+
+| Kind                   | Config                   | Value in `execute`                                                              |
+| ---------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `options.string`       | `StringOptionConfig`     | `string`                                                                        |
+| `options.int`          | `NumberOptionConfig`     | `number`, restricted to whole numbers                                           |
+| `options.number`       | `NumberOptionConfig`     | `number`                                                                        |
+| `options.boolean`      | `BaseOptionConfig`       | `boolean`                                                                       |
+| `options.role`         | `BaseOptionConfig`       | `Role` or `APIRole`                                                             |
+| `options.user`         | `BaseOptionConfig`       | `{ value: User, member?: GuildMember \| APIInteractionDataResolvedGuildMember }` |
+| `options.channel`      | `ChannelOptionConfig`    | `GuildBasedChannel \| APIInteractionDataResolvedChannel`                         |
+| `options.mention`      | `BaseOptionConfig`       | `{ type: 'user', user: User \| APIUser, member?: GuildMember \| APIInteractionDataResolvedGuildMember }` or `{ type: 'role', value: Role \| APIRole }` |
+| `options.attachment`   | `BaseOptionConfig`       | `Attachment`                                                                    |
+
+### Option Config
+
+| Field          | What it does                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `description`  | The description Discord shows for the option.                                            |
+| `descriptions` | The description in other locales, keyed by locale.                                        |
+| `names`        | The name in other locales, keyed by locale.                                               |
+| `required`     | Whether the reader must fill the option; `true` by default, `false` adds `null` to its value. |
+
+`StringOptionConfig` and `NumberOptionConfig` add the fields below, and `ChannelOptionConfig` adds `types`.
+
+| Field          | Kinds               | What it does                                                                                   |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
+| `choices`      | string, int, number | A map of choice names to `{ value, names? }`; Discord offers only these values.                 |
+| `autoComplete` | string, int, number | Handles autocomplete interactions, or `true` to allow autocomplete without a handler.           |
+| `minLen`       | string              | The shortest accepted length.                                                                  |
+| `maxLen`       | string              | The longest accepted length.                                                                   |
+| `min`          | int, number         | The lowest accepted value.                                                                     |
+| `max`          | int, number         | The highest accepted value.                                                                    |
+| `types`        | channel             | The kinds of channels that the reader can pick.                                                |
+
+Every kind returns an option with `transform(fn)`, which changes the value that `execute` receives.
+
+```ts twoslash
+import { options } from '@discord-fp/djs';
+
+const name = options
+  .string({
+    description: 'Your name',
+  })
+  .transform((v) => `Mr.${v}`);
+```
