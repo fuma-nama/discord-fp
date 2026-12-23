@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+@import 'fumadocs-twoslash/twoslash.css';
+@import '../styles/theme.css';
+
+/* the green to cyan of the logo */
+@theme {
+  --color-fd-primary: hsl(188, 92%, 26%);
+}
+
+.dark {
+  --color-fd-primary: hsl(184, 90%, 66%);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}

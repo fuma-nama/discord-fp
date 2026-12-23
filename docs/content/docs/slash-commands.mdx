@@ -1,0 +1,186 @@
+---
+title: Slash Commands
+description: Add options, choices, autocomplete, transforms and command groups to slash commands.
+---
+
+## Options
+
+Define options in the `options` field of a command and read their values from `options` in `execute`:
+
+```ts title="commands/hello.ts"
+import { command } from "@/utils/dfp";
+import { options } from "@discord-fp/djs";
+
+export default command.slash({
+  description: "Say hello",
+  options: {
+    name: options.string({
+      description: "Your name",
+    }),
+    times: options.int({
+      description: "How many times",
+      required: false,
+    }),
+  },
+  execute: async ({ event, options }) => {
+    const times = options.times ?? 1;
+    await event.reply(Array(times).fill(`Hello, ${options.name}!`).join("\n"));
+  },
+});
+```
+
+Every option takes a `description` and `required`, which defaults to `true`. When `required` is `false` and the user omits the option, its value is `null`.
+
+| Option             | Value passed to `execute`                                                   |
+| ------------------ | --------------------------------------------------------------------------- |
+| `options.string`   | Text, as `string`.                                                          |
+| `options.int`      | Integer, as `number`.                                                       |
+| `options.number`   | Number, as `number`.                                                        |
+| `options.boolean`  | Boolean, as `boolean`.                                                      |
+| `options.user`     | `{ value, member? }` with a `User`.                                         |
+| `options.role`     | `Role` or `APIRole`.                                                        |
+| `options.channel`  | `GuildBasedChannel` or `APIInteractionDataResolvedChannel`.                 |
+| `options.mention`  | `{ type: "user", user, member? }` or `{ type: "role", value }`.             |
+| `options.attachment` | `Attachment`.                                                             |
+
+### Choices
+
+`choices` is available on `string`, `int` and `number`. The key is the label shown in Discord and `value` is what the option returns:
+
+```ts title="commands/favorite.ts"
+import { command } from "@/utils/dfp";
+import { options } from "@discord-fp/djs";
+
+export default command.slash({
+  description: "Pick a favorite color",
+  options: {
+    color: options.string({
+      description: "Color",
+      choices: {
+        Red: { value: "red" },
+        Blue: { value: "blue" },
+      },
+    }),
+  },
+  execute: async ({ event, options }) => {
+    await event.reply(`You chose ${options.color}`);
+  },
+});
+```
+
+### Autocomplete
+
+`autoComplete` is available on `string`, `int` and `number`. Respond with the suggestions from the `AutocompleteInteraction`:
+
+```ts title="commands/name.ts"
+import { command } from "@/utils/dfp";
+import { options } from "@discord-fp/djs";
+
+export default command.slash({
+  description: "Greet someone",
+  options: {
+    name: options.string({
+      description: "Name",
+      autoComplete: async (e) => {
+        const input = e.options.getFocused().toLowerCase();
+        await e.respond(
+          ["Henry", "Sonia"]
+            .filter((name) => name.toLowerCase().startsWith(input))
+            .map((name) => ({ name, value: name }))
+        );
+      },
+    }),
+  },
+  execute: async ({ event, options }) => {
+    await event.reply(`Hello, ${options.name}!`);
+  },
+});
+```
+
+### Transform
+
+`.transform` maps the parsed value before it reaches `execute`. It also runs on `null` for an optional option:
+
+```ts title="commands/hello.ts"
+import { command } from "@/utils/dfp";
+import { options } from "@discord-fp/djs";
+
+export default command.slash({
+  description: "Say hello",
+  options: {
+    name: options
+      .string({
+        description: "Your name",
+      })
+      .transform((v) => `Mr.${v}`),
+  },
+  execute: async ({ event, options }) => {
+    await event.reply(`Hello, ${options.name}!`);
+  },
+});
+```
+
+## Command Name
+
+The command name is the file name without its extension. Set `name` to use a different name in Discord:
+
+```ts title="commands/hello.ts"
+import { command } from "@/utils/dfp";
+
+export default command.slash({
+  name: "greet",
+  description: "Say hello",
+  execute: async ({ event }) => {
+    await event.reply("Hello!");
+  },
+});
+```
+
+## Permissions
+
+`scope` controls who can use the command. `scope.dm` sets whether it is available in DMs, and `scope.member` sets the default member permissions it requires:
+
+```ts title="commands/ban.ts"
+import { command } from "@/utils/dfp";
+import { PermissionFlagsBits } from "discord.js";
+
+export default command.slash({
+  description: "Ban a member",
+  scope: {
+    dm: false,
+    member: PermissionFlagsBits.BanMembers,
+  },
+  execute: async ({ event }) => {
+    await event.reply("Banned");
+  },
+});
+```
+
+Commands inside a command group ignore `scope`.
+
+## Command Groups
+
+A folder with a `_meta.ts` file exporting `command.group` becomes a command group. The folder name is the command name, and each file inside becomes a subcommand:
+
+```ts title="commands/admin/_meta.ts"
+import { command } from "@/utils/dfp";
+
+export default command.group({
+  description: "Admin commands",
+});
+```
+
+```ts title="commands/admin/ban.ts"
+import { command } from "@/utils/dfp";
+
+export default command.slash({
+  description: "Ban a member",
+  execute: async ({ event }) => {
+    await event.reply("Banned");
+  },
+});
+```
+
+These files create `/admin ban`. Set `name` in `command.group` or in a subcommand to override the folder or file name.
+
+A folder inside a command group with its own `_meta.ts` becomes a subcommand group. Inside a command group, only slash commands are supported.

@@ -1,0 +1,90 @@
+---
+title: Quick Start
+description: Install Discord-FP for Discord.js, add a slash command and start your bot.
+---
+
+```npm
+npm install @discord-fp/djs discord.js
+```
+
+## Initializing Discord-FP
+
+Create one Discord-FP instance in a file that both your bot and your commands import:
+
+```ts title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+export const dfp = initDiscordFP();
+export const command = dfp.command;
+```
+
+## Creating a Slash Command
+
+Discord-FP loads commands from files. The file name is the command name, so this file becomes `/hello`:
+
+```ts title="commands/hello.ts"
+import { command } from "../utils/dfp.js";
+
+export default command.slash({
+    description: "Say hello",
+    execute: async ({ event }) => {
+        await event.reply("Hello World");
+    },
+});
+```
+
+## Starting the Bot
+
+Discord.js only has an application after the client is ready, and `dfp.start` needs it to register commands. Start Discord-FP inside the `ready` handler; relative paths in `load` resolve from the directory you start the bot in.
+
+```ts title="index.ts"
+import { Client, GatewayIntentBits } from "discord.js";
+import { dfp } from "./utils/dfp.js";
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+
+client.on("ready", () => {
+    console.log(`Logged in as ${client.user?.tag}`);
+    dfp.start({
+        client,
+        load: ["./commands"],
+    });
+});
+
+client.login("YOUR_BOT_TOKEN");
+```
+
+Start the bot and run `/hello` in Discord. Commands are registered globally by default; to register them in specific servers instead, pass guild ids to `register`:
+
+```ts title="index.ts"
+dfp.start({
+    client,
+    load: ["./commands"],
+    register: {
+        guildsOnly: true,
+        guilds: ["YOUR_GUILD_ID"],
+    },
+});
+```
+
+The pages after this one import it as `@/utils/dfp`, the same file through a path alias to your project root.
+
+## Next Steps
+
+<Cards>
+    <Card
+        title="Slash Commands"
+        description="Options, autocomplete and command groups."
+        href="/docs/slash-commands"
+    />
+    <Card
+        title="Middleware"
+        description="Run code before a command and pass context to it."
+        href="/docs/middleware"
+    />
+    <Card
+        title="API Reference"
+        description="All functions, types and configuration."
+        href="/docs/api"
+    />
+</Cards>
