@@ -1,0 +1,160 @@
+---
+title: Middleware
+description: Run checks before a command, and pass typed context to the command with ctx.
+---
+
+A middleware runs before the `execute` handler of a command. It can pass a `ctx` to the handler, or stop the command by returning nothing.
+
+## Create a middleware
+
+Add a middleware to a command builder with `.middleware()`, and define commands with that builder.
+
+```ts twoslash title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+export const dfp = initDiscordFP();
+export const command = dfp.command;
+
+export const protectedCommand = command.middleware(({ event, next }) => {
+    return next({
+        event,
+        ctx: {
+            message: "hello world",
+        },
+    });
+});
+```
+
+The `ctx` passed to `next` is available in the handler of the commands created with `protectedCommand`. A middleware applies to the commands created with `.slash()`, `.user()` and `.message()`.
+
+```ts twoslash title="commands/hello.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const dfp = initDiscordFP();
+
+const protectedCommand = dfp.command.middleware(({ event, next }) => {
+    return next({
+        event,
+        ctx: {
+            message: "hello world",
+        },
+    });
+});
+
+export default protectedCommand.slash({
+    description: "Say Hello",
+    execute: async ({ event, ctx }) => {
+        await event.reply(ctx.message);
+    },
+});
+```
+
+`ctx` is typed with what the middleware passed, so `ctx.message` is a `string`.
+
+## Reject a command
+
+Return nothing from the middleware to prevent calling the handler.
+
+```ts twoslash
+import { initDiscordFP } from "@discord-fp/djs";
+
+const dfp = initDiscordFP();
+const command = dfp.command;
+
+export const guildOnlyCommand = command.middleware(({ event, next }) => {
+    if (event.guildId == null) return;
+
+    return next({
+        event,
+        ctx: {
+            guildId: event.guildId,
+        },
+    });
+});
+```
+
+You can reply to the event before rejecting it:
+
+```ts twoslash
+import { initDiscordFP } from "@discord-fp/djs";
+
+const dfp = initDiscordFP();
+const command = dfp.command;
+
+export const adminOnlyCommand = command.middleware(async ({ event, next }) => {
+    if (
+        event.isChatInputCommand() &&
+        !event.memberPermissions?.has("Administrator")
+    ) {
+        await event.reply("You need Administrator permission.");
+        return;
+    }
+
+    return next({
+        event,
+        ctx: {},
+    });
+});
+```
+
+## Nested middlewares
+
+Call `.middleware()` on a command builder that already has middlewares to add another one. The `ctx` of the previous middleware is passed to the next one.
+
+```ts twoslash title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+export const dfp = initDiscordFP();
+
+export const memberCommand = dfp.command.middleware(({ event, next }) => {
+    return next({
+        event,
+        ctx: "Hello World",
+    });
+});
+
+export const adminCommand = memberCommand.middleware(({ event, next, ctx }) => {
+    //ctx === "Hello World"
+    return next({
+        event,
+        ctx: {
+            greeting: ctx,
+            admin: true,
+        },
+    });
+});
+```
+
+The handler receives the `ctx` of the last middleware:
+
+```ts twoslash title="commands/admin.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const dfp = initDiscordFP();
+
+const memberCommand = dfp.command.middleware(({ event, next }) => {
+    return next({
+        event,
+        ctx: "Hello World",
+    });
+});
+
+const adminCommand = memberCommand.middleware(({ event, next, ctx }) => {
+    return next({
+        event,
+        ctx: {
+            greeting: ctx,
+            admin: true,
+        },
+    });
+});
+
+export default adminCommand.slash({
+    description: "Admin",
+    execute: async ({ event, ctx }) => {
+        if (!ctx.admin) return;
+
+        await event.reply(ctx.greeting);
+    },
+});
+```

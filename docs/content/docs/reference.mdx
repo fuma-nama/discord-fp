@@ -1,0 +1,106 @@
+---
+title: Reference
+description: Types, configs and methods of @discord-fp/djs.
+---
+
+## StartOptions
+
+`dfp.start(options)` loads each target in `load`, registers the commands and attaches the listeners to the client.
+
+<auto-type-table path="./types.ts" name="StartOptions" />
+
+## RegisterConfig
+
+Commands register globally unless `guildsOnly` is `true`, and on every guild id in `guilds`. Setting `enabled` to `false` skips registration.
+
+<auto-type-table path="./types.ts" name="RegisterConfig" />
+
+## Command builder
+
+<auto-type-table path="./types.ts" name="CommandBuilder" />
+
+| Method | Description |
+| --- | --- |
+| `dfp.command.middleware(fn)` | Returns a builder that runs `fn` before the command; call `next({ event, ctx })` to continue, or return nothing to stop. |
+| `dfp.command.slash(config)` | Creates a slash command from a config with `description`, optional `options` and `execute`. |
+| `dfp.command.group(config)` | Creates a slash command group from a folder's `_meta` file; command files in the folder become subcommands. |
+| `dfp.command.user(config)` | Creates a user context menu command. |
+| `dfp.command.message(config)` | Creates a message context menu command. |
+
+```ts twoslash
+import { initDiscordFP } from '@discord-fp/djs';
+
+const dfp = initDiscordFP();
+
+const protectedCommand = dfp.command.middleware(({ event, next }) => {
+  return next({
+    ctx: { message: 'hello world' },
+    event,
+  });
+});
+
+export default protectedCommand.slash({
+  description: 'Protected command',
+  execute({ ctx }) {
+    const message: string = ctx.message;
+    void message;
+  },
+});
+```
+
+## Options
+
+`options` has one factory for each Discord option type. Every factory accepts `required?: boolean` (default `true`), and its parsed value in `options` is `T | null` when `required` is `false`.
+
+| Method | Parsed value | Description |
+| --- | --- | --- |
+| `options.string(config)` | `string` | A text option; accepts `StringOptionConfig`. |
+| `options.int(config)` | `number` | An integer option; accepts `NumberOptionConfig`. |
+| `options.number(config)` | `number` | A number option; accepts `NumberOptionConfig`. |
+| `options.boolean(config)` | `boolean` | A boolean option. |
+| `options.user(config)` | `{ value: User; member?: GuildMember \| APIInteractionDataResolvedGuildMember }` | A user option. |
+| `options.role(config)` | `Role \| APIRole` | A role option. |
+| `options.channel(config)` | `APIInteractionDataResolvedChannel \| GuildBasedChannel` | A channel option; accepts `ChannelOptionConfig`. |
+| `options.attachment(config)` | `Attachment` | An attachment option. |
+| `options.mention(config)` | `{ type: "user"; user: User \| APIUser; member?: GuildMember \| APIInteractionDataResolvedGuildMember } \| { type: "role"; value: Role \| APIRole }` | A mentionable option, parsed as a user or a role. |
+
+Every returned option has a `transform(fn)` method that returns a new option whose parsed value is passed through `fn`.
+
+```ts twoslash
+import { initDiscordFP, options } from '@discord-fp/djs';
+
+const dfp = initDiscordFP();
+
+export default dfp.command.slash({
+  description: 'Say hello',
+  options: {
+    name: options.string({ description: 'Your name' }).transform((v) => `Mr.${v}`),
+    enabled: options.boolean({ description: 'Enabled', required: false }),
+  },
+  async execute({ event, options }) {
+    const name: string = options.name;
+    const enabled: boolean | null = options.enabled;
+    await event.reply(`Hello, ${name} (${enabled})`);
+  },
+});
+```
+
+### StringOptionConfig
+
+Used by `options.string`.
+
+<auto-type-table path="./types.ts" name="StringOptionConfig" />
+
+### NumberOptionConfig
+
+Used by `options.int` and `options.number`.
+
+<auto-type-table path="./types.ts" name="NumberOptionConfig" />
+
+### ChannelOptionConfig
+
+Used by `options.channel`.
+
+<auto-type-table path="./types.ts" name="ChannelOptionConfig" />
+
+`options.role`, `options.user`, `options.attachment`, `options.boolean` and `options.mention` accept only the shared fields `description`, `names`, `descriptions` and `required`.
