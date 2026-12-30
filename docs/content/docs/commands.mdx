@@ -1,0 +1,234 @@
+---
+title: Commands
+description: Slash commands with options, command groups, and context menu commands.
+---
+
+The `command` object of `initDiscordFP()` creates commands. The examples below create it on their own, so you can paste them as they are; in your bot it comes from `utils/dfp.ts`.
+
+## Slash commands
+
+A file in the folder you pass to `load` is a slash command, and its file name is the command name. Export the result of `command.slash()`:
+
+```ts twoslash title="commands/hello.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Say Hello World",
+    execute: async ({ event }) => {
+        await event.reply("Hello World");
+    },
+});
+```
+
+Set `name` in the config to use a name that the file name can't be.
+
+## Options
+
+Add `options` to the config. Discord-FP reads the values of the interaction for you and passes them as `options` to `execute`:
+
+```ts twoslash title="commands/hello.ts"
+import { initDiscordFP, options } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Say Hello to you",
+    options: {
+        name: options.string({
+            description: "Your name",
+        }),
+        enabled: options.boolean({
+            description: "Enabled",
+            required: false,
+        }),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`Hello, ${options.name} (${options.enabled ?? "disabled"})`);
+    },
+});
+```
+
+Options are required unless you set `required: false`. The type of `options.enabled` above is `boolean | null`.
+
+Besides `string` and `boolean`, the builders are `options.int`, `options.number`, `options.user`, `options.role`, `options.channel`, `options.attachment` and `options.mention`.
+
+Each builder takes a `description`, and optionally localization maps with `names` and `descriptions`. `options.string` takes `minLen` and `maxLen`, `options.int` and `options.number` take `min` and `max`, and `options.channel` takes `types`.
+
+An `options.user` value has the user in `value`, and the guild member in `member` when the command is used in a guild.
+
+## Choices
+
+Give a string or number option a fixed list with `choices`. The key is the name shown in Discord, and `value` is what `execute` receives:
+
+```ts twoslash title="commands/color.ts"
+import { initDiscordFP, options } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Pick a color",
+    options: {
+        color: options.string({
+            description: "Color",
+            choices: {
+                Red: { value: "red" },
+                Blue: { value: "blue", names: { "en-US": "Blue" } },
+            },
+        }),
+        amount: options.int({
+            description: "Amount",
+            min: 1,
+            max: 5,
+            choices: {
+                One: { value: 1 },
+                Two: { value: 2 },
+            },
+        }),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`${options.amount} x ${options.color}`);
+    },
+});
+```
+
+`names` on a choice is optional.
+
+## Auto-complete
+
+Pass `autoComplete` to a `string`, `int` or `number` option. The function receives a Discord.js `AutocompleteInteraction`, and you answer it yourself:
+
+```ts twoslash title="commands/hello.ts"
+import { initDiscordFP, options } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Say Hello to you",
+    options: {
+        name: options.string({
+            description: "Your name",
+            autoComplete(e) {
+                const items = ["Mom", "Dad"];
+                const v = e.options.getFocused();
+
+                return e.respond(
+                    items
+                        .filter((item) => item.toLowerCase().startsWith(v.toLowerCase()))
+                        .map((item) => ({ name: item, value: item }))
+                );
+            },
+        }),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`Hello, ${options.name}`);
+    },
+});
+```
+
+## Transform
+
+`.transform` runs on the parsed value before it reaches `execute`, and its return value is what the option becomes:
+
+```ts twoslash title="commands/hello.ts"
+import { initDiscordFP, options } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Say Hello to you",
+    options: {
+        name: options
+            .string({
+                description: "Your name",
+            })
+            .transform((v) => `Mr.${v}`),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`Hello, ${options.name}`);
+    },
+});
+```
+
+`options.name` is `Mr.` followed by what the user typed.
+
+## Command groups
+
+Put commands that belong together in a folder, and add a `_meta.ts` file to the folder that exports `command.group()`:
+
+<Files>
+  <Folder name="commands" defaultOpen>
+    <Folder name="hello" defaultOpen>
+      <File name="_meta.ts" />
+      <File name="user.ts" />
+    </Folder>
+    <File name="ping.ts" />
+  </Folder>
+</Files>
+
+```ts twoslash title="commands/hello/_meta.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.group({
+    description: "Hello commands",
+});
+```
+
+Every slash command inside the folder becomes a subcommand of the group, named after its file:
+
+```ts twoslash title="commands/hello/user.ts"
+import { initDiscordFP, options } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.slash({
+    description: "Say Hello to a user",
+    options: {
+        user: options.user({
+            description: "User",
+        }),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`Hello, ${options.user.value.username}`);
+    },
+});
+```
+
+This command is `/hello user`. A folder inside the group with its own `_meta.ts` becomes a subcommand group.
+
+Inside a group folder, only slash commands are supported.
+
+## Context menu commands
+
+Right-click commands come from `command.user` and `command.message`. The file name is their name, which can contain spaces:
+
+```ts twoslash title="commands/Delete Message.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.message({
+    async execute({ event }) {
+        await event.reply("I don't wanna delete message!");
+    },
+});
+```
+
+`command.user` gets a user:
+
+```ts twoslash title="commands/User Info.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+const command = initDiscordFP().command;
+
+export default command.user({
+    async execute({ event }) {
+        await event.reply(`Hello, ${event.targetUser.username}`);
+    },
+});
+```
+
+Context menu commands take no `description` and no `options`.

@@ -1,0 +1,6 @@
+packages: []
+minimumReleaseAgeExclude:
+  - '@fumadocs/factory@0.2.3'
+  - '@fumapress/core@0.4.2'
+  - fumapress@2.2.3
+strictDepBuilds: false

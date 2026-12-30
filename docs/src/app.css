@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/black.css';
+@import 'fumadocs-ui/css/preset.css';
+@import 'fumapress/css/preset.css';
+@import 'fumadocs-twoslash/twoslash.css';
+@import './styles/theme.css';
+
+@theme {
+  /* the mint of the logo */
+  --color-fd-primary: hsl(158, 82%, 32%);
+  --color-fd-primary-foreground: hsl(0, 0%, 100%);
+  --color-fd-ring: hsl(158, 82%, 32%);
+}
+
+.dark {
+  --color-fd-primary: hsl(158, 85%, 58%);
+  --color-fd-primary-foreground: hsl(162, 80%, 6%);
+  --color-fd-ring: hsl(158, 85%, 58%);
+}

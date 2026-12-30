@@ -1,0 +1,113 @@
+---
+title: Get started
+description: Install Discord-FP and add your first slash command to a Discord.js bot.
+---
+
+Discord-FP is a file-system based, type-safe application command framework for Discord.js.
+
+## Install
+
+```npm
+npm install @discord-fp/djs
+```
+
+`@discord-fp/djs` 4.x requires Discord.js 14.
+
+## Create the client
+
+```ts twoslash title="utils/discord.ts"
+import { Client, GatewayIntentBits } from "discord.js";
+
+export const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+```
+
+## Initialize Discord-FP
+
+`command` is the builder you write your commands with.
+
+```ts twoslash title="utils/dfp.ts"
+import { initDiscordFP } from "@discord-fp/djs";
+
+export const dfp = initDiscordFP();
+export const command = dfp.command;
+```
+
+## Start Discord-FP
+
+Call `dfp.start` once the client is ready: it loads the files in `load` and registers them as application commands.
+
+```ts title="index.ts"
+import { client } from "./utils/discord.js";
+import { dfp } from "./utils/dfp.js";
+
+client.on("ready", () => {
+    dfp.start({
+        client,
+        //where to load commands
+        load: ["./commands"],
+    });
+});
+
+client.login("token");
+```
+
+## Create a slash command
+
+Create a file inside the `commands` folder. The command name is the file name, so `commands/hello.ts` is `/hello`.
+
+```ts title="commands/hello.ts"
+import { command } from "../utils/dfp.js";
+
+export default command.slash({
+    description: "Say Hello World",
+    execute: async ({ event }) => {
+        await event.reply("Hello World");
+    },
+});
+```
+
+### Add options
+
+`options` holds the option values, typed from your option config:
+
+```ts title="commands/hello.ts"
+import { options } from "@discord-fp/djs";
+import { command } from "../utils/dfp.js";
+
+export default command.slash({
+    description: "Say Hello to you",
+    options: {
+        name: options.string({
+            description: "Your name",
+        }),
+    },
+    execute: async ({ event, options }) => {
+        await event.reply(`Hello, ${options.name}`);
+    },
+});
+```
+
+An option is required unless you set `required: false`.
+
+## Run your bot
+
+Start your bot with a TypeScript runner, like `tsx watch ./index.ts`, then run `/hello` in Discord. The bot replies "Hello World".
+
+## Register commands on a guild
+
+By default, commands are registered globally. Pass `register` to register them on guilds instead:
+
+```ts
+dfp.start({
+    client,
+    load: ["./commands"],
+    register: {
+        guildsOnly: true,
+        guilds: ["your guild id"],
+    },
+});
+```
+
+See [Reference](./reference.mdx) for the `start` options.
+
+Next: [Commands](./commands.mdx), [Middleware](./middleware.mdx).
